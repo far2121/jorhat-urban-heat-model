@@ -1,3 +1,18 @@
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+  --canopy: #1f4a3a;
+  --canopy-deep: #153429;
+  --mist: #edf1ee;
+  --panel: #fbfcfa;
+  --line: #d3dcd6;
+  --ink: #1a2a23;
+  --muted: #5d6e64;
+  --danger: #b8322a;
+  --focus: #1b6fd1;
+  font-family: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  color: var(--ink);
+}
 
 html,
 body {
@@ -8,4 +23,14 @@ body {
 
 body {
   min-height: 100vh;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }

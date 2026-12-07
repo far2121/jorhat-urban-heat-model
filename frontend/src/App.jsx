@@ -1,63 +1,63 @@
-
-import CesiumMap from './CesiumMap'
+import { useRef } from 'react'
 import './App.css'
+import CoordinateForm from './components/CoordinateForm'
+import DataFacts from './components/DataFacts'
+import Header from './components/Header'
+import MapPanel from './components/MapPanel'
+import Readout from './components/Readout'
+import { useBackend } from './hooks/useBackend'
+import { useHeatQuery } from './hooks/useHeatQuery'
 
 function App() {
+  const mapRef = useRef(null)
+  const backend = useBackend()
+  const heat = useHeatQuery(backend.retry)
+
+  const handlePick = ({ lon, lat }) => heat.query(lon, lat)
+  const handleSubmit = (lon, lat) => {
+    heat.query(lon, lat)
+    if (Number.isFinite(lon) && Number.isFinite(lat)) mapRef.current?.flyToPoint(lon, lat)
+  }
+
   return (
     <main className="app">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark">J</span>
-          <div>
-            <h1>JORHAT</h1>
-            <p>URBAN HEAT INTELLIGENCE</p>
-          </div>
-        </div>
-
-        <div className="header-status">
-          <span className="status-dot"></span>
-          SYSTEM ONLINE
-        </div>
-      </header>
+      <Header status={backend.status} onRetry={backend.retry} />
 
       <section className="workspace">
         <aside className="sidebar">
-          <p className="eyebrow">PROJECT OVERVIEW</p>
-          <h2>Urban Heat Explorer</h2>
-          <p className="description">
-            Explore estimated land surface temperatures
-            across the Jorhat study area.
-          </p>
-
-          <div className="info-card">
-            <span>STUDY AREA</span>
-            <strong>Jorhat, Assam</strong>
+          <div className="intro">
+            <h2 className="title">Urban Heat Explorer</h2>
+            <p className="description">
+              Explore estimated land surface temperatures across the Jorhat study area.
+            </p>
           </div>
 
-          <div className="info-card">
-            <span>MODEL RESOLUTION</span>
-            <strong>100 metres</strong>
-          </div>
+          <Readout
+            status={heat.status}
+            point={heat.point}
+            value={heat.value}
+            error={heat.error}
+            onRetry={() => heat.point && heat.query(heat.point.lon, heat.point.lat)}
+            onClear={heat.clear}
+          />
 
-          <div className="info-card">
-            <span>DATA SOURCE</span>
-            <strong>Landsat 8 / 9</strong>
-          </div>
+          <CoordinateForm
+            point={heat.point}
+            center={backend.studyArea?.center}
+            disabled={backend.status === 'checking'}
+            loading={heat.status === 'loading'}
+            onSubmit={handleSubmit}
+          />
 
-          <div className="map-instruction">
-            <span>01 / EXPLORE</span>
-            <p>Navigate the globe to explore the study area.</p>
-          </div>
+          <DataFacts metadata={backend.metadata} />
         </aside>
 
-        <section className="map-panel">
-          <div className="map-label">JORHAT · ASSAM · INDIA</div>
-          <CesiumMap />
-          <div className="map-footer">
-            <span>3D GEOSPATIAL VIEW</span>
-            <span>WGS 84</span>
-          </div>
-        </section>
+        <MapPanel
+          mapRef={mapRef}
+          studyArea={backend.studyArea}
+          heat={heat}
+          onPick={handlePick}
+        />
       </section>
     </main>
   )
