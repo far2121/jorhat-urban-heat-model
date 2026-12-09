@@ -14,11 +14,19 @@ import {
   ScreenSpaceEventHandler,
   ScreenSpaceEventType,
   Viewer,
+  Rectangle,
+  SingleTileImageryProvider,
 } from 'cesium'
 
 import 'cesium/Build/Cesium/Widgets/widgets.css'
-import { FALLBACK_CENTER, HOME_VIEW, TOP_DOWN_PITCH_DEG } from './config'
+import {
+  API_BASE,
+  FALLBACK_CENTER,
+  HOME_VIEW,
+  TOP_DOWN_PITCH_DEG,
+} from './config'
 import { heatColor } from './utils/heatScale'
+
 
 const MIN_RANGE = 250
 const MAX_RANGE = 120000
@@ -153,6 +161,63 @@ export default function CesiumMap({
     viewer.scene.requestRender()
     return () => { if (isAlive(viewer)) viewer.entities.remove(entity) }
   }, [studyArea])
+  // ML-predicted heat raster overlay.
+useEffect(() => {
+  const viewer = viewerRef.current
+
+  if (!isAlive(viewer) || !studyArea?.ring?.length) return undefined
+
+  let cancelled = false
+  let heatLayer = null
+
+  const loadHeatLayer = async () => {
+    try {
+      const coordinates = studyArea.ring
+
+      const longitudes = coordinates.map(([lon]) => lon)
+      const latitudes = coordinates.map(([, lat]) => lat)
+
+      const west = Math.min(...longitudes)
+      const east = Math.max(...longitudes)
+      const south = Math.min(...latitudes)
+      const north = Math.max(...latitudes)
+
+      const rectangle = Rectangle.fromDegrees(
+        west,
+        south,
+        east,
+        north,
+      )
+
+      const provider = await SingleTileImageryProvider.fromUrl(
+        `${API_BASE}/api/heat/image`,
+        { rectangle },
+      )
+
+      if (cancelled || !isAlive(viewer)) return
+
+      heatLayer = viewer.imageryLayers.add(
+        new ImageryLayer(provider),
+      )
+
+      heatLayer.alpha = 0.75
+
+      viewer.scene.requestRender()
+    } catch (error) {
+      console.error('Failed to load heat raster overlay:', error)
+    }
+  }
+
+  loadHeatLayer()
+
+  return () => {
+    cancelled = true
+
+    if (heatLayer && isAlive(viewer)) {
+      viewer.imageryLayers.remove(heatLayer, true)
+    }
+  }
+}, [studyArea])
 
   // Selected-location marker. Its colour shows the returned temperature on the legend scale.
   useEffect(() => {
